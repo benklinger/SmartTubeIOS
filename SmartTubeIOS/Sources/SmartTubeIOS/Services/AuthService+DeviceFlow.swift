@@ -119,7 +119,9 @@ extension AuthService {
             case "slow_down": throw AuthError.slowDown
             case "access_denied": throw AuthError.cancelled
             case "expired_token": throw AuthError.deviceCodeExpired
-            default: throw AuthError.tokenExchangeFailed
+            default:
+                authLog.error("Token exchange refused: \(oauthError) (HTTP \(statusCode))")
+                throw AuthError.tokenExchangeFailed
             }
         }
 

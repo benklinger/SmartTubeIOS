@@ -200,6 +200,14 @@ public final class AuthService {
         guard !isSignedIn, accessToken == nil else { return }
         guard let pending = pendingActivation, pending.expiresAt > Date() else { return }
         guard let deviceCode = currentDeviceCode, let creds = currentCreds else { return }
+        // Fork fix: a poll loop that is still alive continues by itself when the app
+        // resumes. To cancel it here can drop the response of a request that already
+        // redeemed the device code; the next poll then gets invalid_grant and the
+        // sign-in fails.
+        guard pollTask == nil else {
+            authLog.notice("handleForeground() — poll loop still alive, not restarting")
+            return
+        }
         authLog.notice("handleForeground() — restarting poll immediately")
         pollTask?.cancel()
         let interval = currentInterval
