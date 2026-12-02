@@ -47,6 +47,7 @@ public struct SettingsView: View {
             sponsorBlockSection
             deArrowSection
             parentalControlsSection
+            YtcalSettingsSection()
             #if os(macOS)
             experimentalSection
             #endif

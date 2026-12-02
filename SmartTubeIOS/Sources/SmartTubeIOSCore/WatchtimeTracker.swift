@@ -144,6 +144,7 @@ public final class WatchtimeTracker {
     /// at most once per `checkpointInterval`, so a tick can be wired up directly.
     /// The near-end final ping is never throttled.
     public func checkpointIfDue(position: TimeInterval, duration: TimeInterval) async {
+        reportToYtcal(position: position, duration: duration, force: false)
         guard !didReportFinal else {
             return
         }
@@ -170,6 +171,7 @@ public final class WatchtimeTracker {
     /// report the interval [segmentStart, position]. Once less than 5% of the
     /// video remains, the final=1 pings mark it fully watched.
     public func checkpoint(position: TimeInterval, duration: TimeInterval) async {
+        reportToYtcal(position: position, duration: duration, force: true)
         guard !videoId.isEmpty else {
             return
         }
@@ -239,6 +241,10 @@ public final class WatchtimeTracker {
     /// Flushes the segment before a seek and starts the next segment at the target.
     /// This mirrors Android SmartTube's onSeekPositionChanged history update.
     public func recordSeek(to targetPosition: TimeInterval, from currentPosition: TimeInterval, duration: TimeInterval) async {
+        // Runs last, after the checkpoint below reported the position before the seek.
+        defer {
+            reportToYtcal(position: currentPosition, duration: duration, force: true, seekTo: targetPosition)
+        }
         guard !videoId.isEmpty, duration > 0 else { return }
         if didReportFinal {
             // Rewatching after the final ping (Loop replays via seekTo(0), or a seek back out of
@@ -259,6 +265,24 @@ public final class WatchtimeTracker {
         await checkpoint(position: currentPosition, duration: duration)
         segmentStart = max(0, min(duration, targetPosition))
         lastCheckpointAt = nil
+    }
+
+    // MARK: - Calendar sync (fork addition, see YtcalReporter)
+
+    /// Forwards a position to the ytcal reporter. Runs before the YouTube guards above,
+    /// so the last 5% of a video (after the final ping) still counts as watch time.
+    private func reportToYtcal(
+        position: TimeInterval, duration: TimeInterval, force: Bool, seekTo: TimeInterval? = nil
+    ) {
+        guard !videoId.isEmpty, duration > 0 else { return }
+        let session = cpn
+        let video = videoId
+        let now = Date()
+        Task {
+            await YtcalReporter.shared.progress(
+                session: session, videoId: video, position: position, duration: duration,
+                force: force, seekTo: seekTo, now: now)
+        }
     }
 
     // MARK: - Android parity helpers
