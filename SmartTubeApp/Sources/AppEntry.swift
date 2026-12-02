@@ -45,11 +45,21 @@ struct AppEntry: App {
     }
     #endif
 
-    private static let appGroup = "group.com.void.smarttube"
+    private static let appGroup = "group.com.benklinger.smarttube"
     private static let pendingKey = "pendingVideoID"
     private static let pendingWatchLaterKey = "pendingWatchLaterVideoID"
     private static let pendingQueueKey = "pendingQueueVideoID"
     private static let pendingRSSFeedKey = "pendingRSSFeedURL"
+
+    /// Fork addition: false for the placeholder GoogleService-Info.plist (a copy of the
+    /// `.example` file). Firebase then stays off: no analytics, no crash reports.
+    private static var hasFirebaseConfig: Bool {
+        guard let path = Bundle.main.path(forResource: "GoogleService-Info", ofType: "plist"),
+            let plist = NSDictionary(contentsOfFile: path),
+            let appID = plist["GOOGLE_APP_ID"] as? String
+        else { return false }
+        return !appID.contains("YOUR_")
+    }
 
     init() {
         // #92: read the setting before configuring Firebase (and before constructing
@@ -60,7 +70,7 @@ struct AppEntry: App {
         // methods know to skip Crashlytics.crashlytics() instead of hitting the fatal
         // "default app not configured" error.
         let settingsStore = SettingsStore()
-        CrashlyticsLogger.isEnabled = !settingsStore.settings.disableAnalytics
+        CrashlyticsLogger.isEnabled = !settingsStore.settings.disableAnalytics && Self.hasFirebaseConfig
         if CrashlyticsLogger.isEnabled {
             FirebaseApp.configure()
         }
