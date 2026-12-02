@@ -247,10 +247,12 @@ public final class HomeViewModel {
                         sections[idx].nextPageToken = token
                         sections[idx].isLoading = false
                         sections[idx].hasFailed = videos.isEmpty
-                        // Show the first-arrived section immediately as a flat list so
-                        // the user sees content right away.  We do NOT interleave here —
-                        // that avoids re-ordering cards when the second section arrives.
-                        if mergedVideos.isEmpty, !videos.isEmpty {
+                        // Fork change: show a section before the full load only if it is the
+                        // Recommended section. The full list starts with the same Recommended
+                        // videos, so the top of the feed does not change when the rebuild below
+                        // runs. Upstream showed the first section to arrive. When Subscriptions
+                        // arrived first, the user saw one list, then a different list.
+                        if mergedVideos.isEmpty, !videos.isEmpty, sections[idx].section.type == .home {
                             mergedVideos = videos
                         }
                     }

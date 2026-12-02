@@ -391,6 +391,14 @@ public struct VideoCardView: View {
         )
     }
 
+    private var reservesTitleSpace: Bool {
+        #if os(tvOS)
+        true
+        #else
+        !isWideCard
+        #endif
+    }
+
     /// Fork addition: the colour of the channel name and the "views · date" line.
     /// Brighter than `.secondary`, which is hard to read on a black background.
     private static var detailColor: Color { Color.primary.opacity(0.68) }
@@ -547,7 +555,10 @@ public struct VideoCardView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(displayTitle)
                         .font(.subheadline.weight(.medium))
-                        .lineLimit(2, reservesSpace: true)
+                        // Fork change: a card with other cards at its side keeps space for
+                        // 2 lines, so the rows align. A one-column card does not need that
+                        // space; it made a gap below a one-line title.
+                        .lineLimit(2, reservesSpace: reservesTitleSpace)
                         .accessibilityIdentifier("video.card.title")
                     Text(video.channelTitle)
                         .font(.caption)
