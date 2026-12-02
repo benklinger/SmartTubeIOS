@@ -12,7 +12,8 @@ public struct LibraryView: View {
     @Environment(BrowseViewModel.self) private var browseVM
     @Environment(\.innerTubeAPI) private var api
     @Environment(SettingsStore.self) private var store
-    @State private var selectedSection: LibrarySection = .subscriptions
+    // Fork change: Watch Later is the first section and the default (upstream: Subs).
+    @State private var selectedSection: LibrarySection = .watchLater
     @State private var selectedVideo: Video?
     @State private var selectedPlaylist: Video?
     @State private var channelDestination: ChannelDestination?
@@ -28,6 +29,9 @@ public struct LibraryView: View {
     #endif
 
     enum LibrarySection: String, CaseIterable, Identifiable {
+        /// Fork addition: the Watch Later playlist, loaded through the `.watchLater`
+        /// section of `BrowseViewModel` (the same one as the optional Home chip).
+        case watchLater = "Watch Later"
         case subscriptions = "Subs"
         case history = "History"
         case playlists = "Playlists"
@@ -38,13 +42,23 @@ public struct LibraryView: View {
         // Downloads saves to Photos library — not supported on tvOS, and compiled out of
         // App Store builds (guideline 5.2.3). Exclude the chip by hiding it from allCases.
         static var allCases: [LibrarySection] {
-            [.subscriptions, .history, .playlists, .rss]
+            [.watchLater, .subscriptions, .history, .playlists, .rss]
         }
         #endif
 
         var id: String { rawValue }
+        /// The text in the section picker. Fork addition: "Watch Later" does not fit in a
+        /// segment of an iPhone when the picker has 5 sections, so the picker shows "Later".
+        var pickerTitle: String {
+            #if os(tvOS)
+            rawValue
+            #else
+            self == .watchLater ? "Later" : rawValue
+            #endif
+        }
         var browseSectionType: BrowseSection.SectionType {
             switch self {
+            case .watchLater: return .watchLater
             case .subscriptions: return .subscriptions
             case .history: return .history
             case .playlists: return .playlists
@@ -121,7 +135,7 @@ public struct LibraryView: View {
             #else
             Picker("Library Section", selection: $selectedSection) {
                 ForEach(LibrarySection.allCases) { sec in
-                    Text(sec.rawValue).tag(sec)
+                    Text(sec.pickerTitle).tag(sec)
                         .accessibilityIdentifier("library.picker.\(sec.rawValue.lowercased())")
                 }
             }
