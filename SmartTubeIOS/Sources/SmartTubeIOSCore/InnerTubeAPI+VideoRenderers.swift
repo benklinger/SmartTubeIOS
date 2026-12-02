@@ -547,6 +547,7 @@ extension InnerTubeAPI {
             if let id = (onSelectCommand?["browseEndpoint"] as? [String: Any])?["browseId"] as? String { return id }
             // Fork addition: the "Go to channel" item of the long-press menu has the UC… ID.
             if let id = Self.channelIdFromLongPressMenu(tile["onLongPressCommand"] as? [String: Any]) { return id }
+            if let id = Self.firstChannelBrowseId(in: tile) { return id }
             guard let showMenu = (tile["onLongPressCommand"] as? [String: Any])?["showMenuCommand"] as? [String: Any],
                 let subtitleText = (showMenu["subtitle"] as? [String: Any])?["simpleText"] as? String,
                 let atIndex = subtitleText.firstIndex(of: "@")
@@ -737,6 +738,27 @@ extension InnerTubeAPI {
         )
     }
 
+    /// Fork addition (not upstream): the first `browseEndpoint.browseId` of a channel
+    /// (`UC…`, 24 characters) anywhere in a video item. Last fallback for the channel ID.
+    static func firstChannelBrowseId(in value: Any, depth: Int = 0) -> String? {
+        guard depth < 24 else { return nil }
+        if let dict = value as? [String: Any] {
+            if let id = (dict["browseEndpoint"] as? [String: Any])?["browseId"] as? String,
+                id.hasPrefix("UC"), id.count == 24
+            {
+                return id
+            }
+            for key in dict.keys.sorted() {
+                if let child = dict[key], let id = firstChannelBrowseId(in: child, depth: depth + 1) { return id }
+            }
+        } else if let array = value as? [Any] {
+            for child in array {
+                if let id = firstChannelBrowseId(in: child, depth: depth + 1) { return id }
+            }
+        }
+        return nil
+    }
+
     /// Fork addition (not upstream): the channel ID of a TV-client video item.
     ///
     /// The TV client (signed-in Home, Subscriptions, History) gives the channel of a
@@ -850,6 +872,7 @@ extension InnerTubeAPI {
             // Fork addition: the TV client gives the channel only in the long-press menu.
             ?? Self.channelIdFromLongPressMenu(
                 (commandContext["onLongPress"] as? [String: Any])?["innertubeCommand"] as? [String: Any])
+            ?? Self.firstChannelBrowseId(in: lockup)
 
         // thumbnail: contentImage.thumbnailViewModel.image.thumbnails
         let thumbVM = (lockup["contentImage"] as? [String: Any])?["thumbnailViewModel"] as? [String: Any]

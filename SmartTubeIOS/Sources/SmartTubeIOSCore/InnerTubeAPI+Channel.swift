@@ -44,6 +44,43 @@ extension InnerTubeAPI {
         return channel.thumbnailURL
     }
 
+    /// Fork addition (not upstream): the channel of a video, from the WEB `/next` answer
+    /// (`videoSecondaryInfoRenderer.owner.videoOwnerRenderer`). For feeds that give no
+    /// channel ID, such as the signed-in Home feed of the TV client.
+    public func fetchVideoOwner(videoId: String) async throws -> VideoOwner {
+        var body = makeBody(client: webClientContext)
+        body["videoId"] = videoId
+        let data = try await post(endpoint: "next", body: body)
+        return Self.parseVideoOwner(from: data)
+    }
+
+    static func parseVideoOwner(from json: [String: Any]) -> VideoOwner {
+        guard let owner = findVideoOwnerRenderer(in: json) else { return VideoOwner(channelId: nil, thumbnailURL: nil) }
+        let thumbnails = (owner["thumbnail"] as? [String: Any])?["thumbnails"] as? [[String: Any]]
+        let url = (thumbnails?.last?["url"] as? String).flatMap { text in
+            URL(string: text.hasPrefix("//") ? "https:" + text : text)
+        }
+        let browse = (owner["navigationEndpoint"] as? [String: Any])?["browseEndpoint"] as? [String: Any]
+        return VideoOwner(channelId: browse?["browseId"] as? String, thumbnailURL: url)
+    }
+
+    private static func findVideoOwnerRenderer(in value: Any, depth: Int = 0) -> [String: Any]? {
+        guard depth < 16 else { return nil }
+        if let dict = value as? [String: Any] {
+            if let owner = dict["videoOwnerRenderer"] as? [String: Any] { return owner }
+            for key in dict.keys.sorted() {
+                if let child = dict[key], let owner = findVideoOwnerRenderer(in: child, depth: depth + 1) {
+                    return owner
+                }
+            }
+        } else if let array = value as? [Any] {
+            for child in array {
+                if let owner = findVideoOwnerRenderer(in: child, depth: depth + 1) { return owner }
+            }
+        }
+        return nil
+    }
+
     public func fetchChannelVideos(channelId: String, continuationToken: String? = nil) async throws -> VideoGroup {
         var body = makeBody(client: webClientContext, continuationToken: continuationToken)
         if continuationToken == nil {

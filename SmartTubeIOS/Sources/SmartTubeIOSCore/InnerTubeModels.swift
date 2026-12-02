@@ -27,6 +27,14 @@ public struct NextInfo: Sendable, Codable {
     public let chapters: [Chapter]
 }
 
+// MARK: - VideoOwner
+
+/// Fork addition (not upstream): the channel of a video. See `InnerTubeAPI.fetchVideoOwner`.
+public struct VideoOwner: Sendable, Equatable {
+    public let channelId: String?
+    public let thumbnailURL: URL?
+}
+
 // MARK: - Comment
 
 /// A single top-level YouTube comment returned by the `/next` continuation endpoint.

@@ -120,3 +120,56 @@ struct TVMenuChannelIdTests {
         #expect(InnerTubeAPI.channelIdFromLongPressMenu(["showMenuCommand": ["menu": [:]]]) == nil)
     }
 }
+
+// MARK: - VideoOwnerParsingTests (fork addition)
+//
+// The signed-in Home feed of the TV client gives no channel ID at all. The app
+// then gets the channel of a video from the WEB `/next` answer. The JSON shape
+// below is cut down from a live answer.
+
+@Suite("Channel of a video from the /next answer")
+struct VideoOwnerParsingTests {
+
+    @Test("videoOwnerRenderer gives the channel ID and the largest picture")
+    func ownerIsFound() {
+        let json: [String: Any] = [
+            "contents": [
+                "twoColumnWatchNextResults": [
+                    "results": [
+                        "results": [
+                            "contents": [
+                                ["videoPrimaryInfoRenderer": ["title": ["runs": [["text": "A video"]]]]],
+                                [
+                                    "videoSecondaryInfoRenderer": [
+                                        "owner": [
+                                            "videoOwnerRenderer": [
+                                                "thumbnail": [
+                                                    "thumbnails": [
+                                                        ["url": "https://yt3.ggpht.com/a=s48", "width": 48],
+                                                        ["url": "https://yt3.ggpht.com/a=s176", "width": 176],
+                                                    ]
+                                                ],
+                                                "navigationEndpoint": [
+                                                    "browseEndpoint": ["browseId": "UCSMOQeBJ2RAnuFungnQOxLg"]
+                                                ],
+                                            ]
+                                        ]
+                                    ]
+                                ],
+                            ]
+                        ]
+                    ]
+                ]
+            ]
+        ]
+        let owner = InnerTubeAPI.parseVideoOwner(from: json)
+        #expect(owner.channelId == "UCSMOQeBJ2RAnuFungnQOxLg")
+        #expect(owner.thumbnailURL == URL(string: "https://yt3.ggpht.com/a=s176"))
+    }
+
+    @Test("No owner in the answer: nothing found, no crash")
+    func noOwner() {
+        let owner = InnerTubeAPI.parseVideoOwner(from: ["contents": [:]])
+        #expect(owner == VideoOwner(channelId: nil, thumbnailURL: nil))
+    }
+}
