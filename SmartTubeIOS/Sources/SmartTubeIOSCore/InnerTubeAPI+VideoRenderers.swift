@@ -545,6 +545,8 @@ extension InnerTubeAPI {
         let channelId: String? = {
             if let id = watchEndpoint?["channelId"] as? String { return id }
             if let id = (onSelectCommand?["browseEndpoint"] as? [String: Any])?["browseId"] as? String { return id }
+            // Fork addition: the "Go to channel" item of the long-press menu has the UC… ID.
+            if let id = Self.channelIdFromLongPressMenu(tile["onLongPressCommand"] as? [String: Any]) { return id }
             guard let showMenu = (tile["onLongPressCommand"] as? [String: Any])?["showMenuCommand"] as? [String: Any],
                 let subtitleText = (showMenu["subtitle"] as? [String: Any])?["simpleText"] as? String,
                 let atIndex = subtitleText.firstIndex(of: "@")
@@ -735,6 +737,31 @@ extension InnerTubeAPI {
         )
     }
 
+    /// Fork addition (not upstream): the channel ID of a TV-client video item.
+    ///
+    /// The TV client (signed-in Home, Subscriptions, History) gives the channel of a
+    /// video only in the long-press menu, in the "Go to channel" item:
+    /// `showMenuCommand.menu.menuRenderer.items[].menuNavigationItemRenderer
+    ///   .navigationEndpoint.browseEndpoint.browseId`.
+    /// Without it the card has no channel ID: no channel picture, and a tap on the
+    /// channel name does nothing.
+    static func channelIdFromLongPressMenu(_ command: [String: Any]?) -> String? {
+        let showMenu =
+            command?["showMenuCommand"] as? [String: Any]
+            ?? (command?["innertubeCommand"] as? [String: Any])?["showMenuCommand"] as? [String: Any]
+        let menu = (showMenu?["menu"] as? [String: Any])?["menuRenderer"] as? [String: Any]
+        for item in menu?["items"] as? [[String: Any]] ?? [] {
+            let navigation =
+                (item["menuNavigationItemRenderer"] as? [String: Any])?["navigationEndpoint"] as? [String: Any]
+            if let id = (navigation?["browseEndpoint"] as? [String: Any])?["browseId"] as? String,
+                id.hasPrefix("UC")
+            {
+                return id
+            }
+        }
+        return nil
+    }
+
     /// Depth-limited search for a playlist-entry token (`playlistSetVideoId` or `setVideoId`)
     /// anywhere in a renderer dictionary. Both keys only ever identify a playlist entry, so the
     /// first string value found is the entry this renderer represents.
@@ -820,6 +847,9 @@ extension InnerTubeAPI {
                 }
                 return nil
             }()
+            // Fork addition: the TV client gives the channel only in the long-press menu.
+            ?? Self.channelIdFromLongPressMenu(
+                (commandContext["onLongPress"] as? [String: Any])?["innertubeCommand"] as? [String: Any])
 
         // thumbnail: contentImage.thumbnailViewModel.image.thumbnails
         let thumbVM = (lockup["contentImage"] as? [String: Any])?["thumbnailViewModel"] as? [String: Any]
