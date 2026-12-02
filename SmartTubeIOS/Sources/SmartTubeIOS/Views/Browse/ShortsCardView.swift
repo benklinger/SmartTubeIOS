@@ -87,12 +87,17 @@ struct ShortsCardView: View {
                     Task {
                         do {
                             try await api.addToWatchLater(videoId: video.id)
+                            #if os(tvOS)
                             watchLaterAlert = DownloadAlertItem(
                                 title: String(localized: "Saved to Watch Later", bundle: .module),
                                 message: String(
                                     localized: "\"\(video.title)\" was added to your Watch Later playlist.",
                                     bundle: .module)
                             )
+                            #else
+                            // Fork: a toast in place of the alert (see AppToast.swift).
+                            AppToastCenter.shared.show(String(localized: "Saved to Watch Later", bundle: .module))
+                            #endif
                         } catch {
                             watchLaterAlert = DownloadAlertItem(
                                 title: String(localized: "Could Not Save", bundle: .module),

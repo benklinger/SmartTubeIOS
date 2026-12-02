@@ -42,6 +42,9 @@ public struct RootView: View {
             MainTabView()
             #endif
         }
+        #if !os(tvOS)
+        .appToast()  // fork: confirmations from video cards (see AppToast.swift)
+        #endif
         .environment(\.isLandscapeLayout, isLandscapeLayout)
         .onGeometryChange(for: Bool.self) { $0.size.width > $0.size.height } action: { isLandscapeLayout = $0 }
         .tint(store.settings.accentColor.color)
