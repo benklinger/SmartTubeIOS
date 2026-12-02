@@ -45,6 +45,11 @@ public struct VideoCardView: View {
     /// Index into `video.thumbnailFallbackURLs`. -1 = use primary `thumbnailURL`.
     @State private var thumbnailFallbackIndex: Int = -1
     #if !os(tvOS)
+    /// Fork: channel picture (see ChannelAvatarStore) and if the card is wide enough for it.
+    @State private var avatarURL: URL?
+    @State private var isWideCard = false
+    #endif
+    #if !os(tvOS)
     #if ENABLE_DOWNLOADS
     @Environment(VideoDownloadService.self) private var downloadService
     #endif
@@ -367,6 +372,40 @@ public struct VideoCardView: View {
     }
     #endif
 
+    /// Fork addition: the colour of the channel name and the "views · date" line.
+    /// Brighter than `.secondary`, which is hard to read on a black background.
+    private static var detailColor: Color { Color.primary.opacity(0.68) }
+
+    #if !os(tvOS)
+    /// Fork addition: the channel picture in a circle. A tap opens the channel.
+    private func channelAvatar(channelId: String) -> some View {
+        AsyncImage(url: avatarURL ?? ChannelAvatarStore.shared.cached(channelId)) { phase in
+            if case .success(let image) = phase {
+                image.resizable().scaledToFill()
+            } else {
+                Circle().fill(Color.secondary.opacity(0.2))
+            }
+        }
+        .frame(width: 36, height: 36)
+        .clipShape(Circle())
+        .contentShape(Circle())
+        .onTapGesture {
+            NotificationCenter.default.post(
+                name: .openChannel,
+                object: nil,
+                userInfo: ["channelId": channelId, "channelTitle": video.channelTitle]
+            )
+        }
+        .task(id: channelId) {
+            avatarURL = ChannelAvatarStore.shared.cached(channelId)
+            if avatarURL == nil {
+                avatarURL = await ChannelAvatarStore.shared.url(for: channelId, api: api)
+            }
+        }
+        .accessibilityHidden(true)
+    }
+    #endif
+
     /// Fork: a success message is a toast on iOS and macOS. tvOS keeps the alert.
     private func confirm(title: String, message: String) {
         #if os(tvOS)
@@ -482,6 +521,12 @@ public struct VideoCardView: View {
                 }
 
             HStack(alignment: .top, spacing: 4) {
+                #if !os(tvOS)
+                if isWideCard, let channelId = video.channelId, !channelId.isEmpty {
+                    channelAvatar(channelId: channelId)
+                        .padding(.trailing, 6)
+                }
+                #endif
                 VStack(alignment: .leading, spacing: 2) {
                     Text(displayTitle)
                         .font(.subheadline.weight(.medium))
@@ -489,7 +534,7 @@ public struct VideoCardView: View {
                         .accessibilityIdentifier("video.card.title")
                     Text(video.channelTitle)
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Self.detailColor)
                         .lineLimit(1)
                         .onTapGesture {
                             guard let channelId = video.channelId, !channelId.isEmpty else { return }
@@ -502,8 +547,8 @@ public struct VideoCardView: View {
                         .accessibilityIdentifier("video.card.channelName")
                     if !metadataLine.isEmpty {
                         Text(metadataLine)
-                            .font(.caption2)
-                            .foregroundStyle(.tertiary)
+                            .font(.caption)
+                            .foregroundStyle(Self.detailColor)
                             .lineLimit(1)
                     }
                 }
@@ -514,6 +559,14 @@ public struct VideoCardView: View {
             }
             .padding(.horizontal, 2)
         }
+        #if !os(tvOS)
+        // Fork: the channel picture needs room. Narrow cards (2+ columns, shelves) do not show it.
+        .onGeometryChange(for: Bool.self) {
+            $0.size.width >= 300
+        } action: {
+            isWideCard = $0
+        }
+        #endif
         // #153: without an explicit content shape, SwiftUI's default hit-test area for this
         // compound view can leave gaps (the VStack spacing, padding) untappable — invisible on
         // iOS/tvOS where touches are more forgiving, but very noticeable with a precise mouse
@@ -548,7 +601,7 @@ public struct VideoCardView: View {
                     .accessibilityIdentifier("video.card.title")
                 Text(video.channelTitle)
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Self.detailColor)
                     .onTapGesture {
                         guard let channelId = video.channelId, !channelId.isEmpty else { return }
                         NotificationCenter.default.post(
@@ -561,7 +614,7 @@ public struct VideoCardView: View {
                 if !metadataLine.isEmpty {
                     Text(metadataLine)
                         .font(.caption2)
-                        .foregroundStyle(.tertiary)
+                        .foregroundStyle(Self.detailColor)
                         .lineLimit(1)
                 }
             }
