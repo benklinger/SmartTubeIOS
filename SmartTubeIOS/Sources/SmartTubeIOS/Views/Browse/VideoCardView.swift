@@ -474,9 +474,6 @@ public struct VideoCardView: View {
                     let dur = video.formattedDuration
                     if !dur.isEmpty { durationBadge(dur) }
                 }
-                .overlay(alignment: .bottomLeading) {
-                    if let label = uploadDateLabel { durationBadge(label) }
-                }
                 .overlay(alignment: .topLeading) {
                     if video.isLive { liveBadge }
                 }
@@ -503,12 +500,12 @@ public struct VideoCardView: View {
                             )
                         }
                         .accessibilityIdentifier("video.card.channelName")
-                    HStack(spacing: 4) {
-                        let vc = video.formattedViewCount
-                        if !vc.isEmpty { Text(vc) }
+                    if !metadataLine.isEmpty {
+                        Text(metadataLine)
+                            .font(.caption2)
+                            .foregroundStyle(.tertiary)
+                            .lineLimit(1)
                     }
-                    .font(.caption2)
-                    .foregroundStyle(.tertiary)
                 }
                 #if !os(tvOS)
                 Spacer(minLength: 0)
@@ -541,9 +538,6 @@ public struct VideoCardView: View {
                     let dur = video.formattedDuration
                     if !dur.isEmpty { durationBadge(dur) }
                 }
-                .overlay(alignment: .bottomLeading) {
-                    if let label = uploadDateLabel { durationBadge(label) }
-                }
                 .overlay(alignment: .topTrailing) {
                     if WatchLaterMembershipStore.shared.contains(video.id) { watchLaterSavedBadge }
                 }
@@ -564,11 +558,11 @@ public struct VideoCardView: View {
                         )
                     }
                     .accessibilityIdentifier("video.card.channelName")
-                let vc = video.formattedViewCount
-                if !vc.isEmpty {
-                    Text(vc)
+                if !metadataLine.isEmpty {
+                    Text(metadataLine)
                         .font(.caption2)
                         .foregroundStyle(.tertiary)
+                        .lineLimit(1)
                 }
             }
             Spacer(minLength: 0)
@@ -691,6 +685,12 @@ public struct VideoCardView: View {
             .foregroundStyle(.white)
             .clipShape(RoundedRectangle(cornerRadius: 3))
             .padding(4)
+    }
+
+    /// Fork: the view count and the upload date in one line below the channel name
+    /// ("129.8K views · 2 days ago"), in place of a date badge on the thumbnail.
+    private var metadataLine: String {
+        [video.formattedViewCount, uploadDateLabel ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")
     }
 
     private var uploadDateLabel: String? {
