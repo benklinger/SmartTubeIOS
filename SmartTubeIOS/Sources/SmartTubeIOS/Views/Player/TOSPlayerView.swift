@@ -393,8 +393,10 @@ public struct TOSPlayerView: View {
                 showControls()
                 UIDevice.current.beginGeneratingDeviceOrientationNotifications()
                 let physicallyLandscape = UIDevice.current.orientation.isLandscape
-                OrientationManager.shared.playerIsActive =
-                    isLandscapeLocked || store.settings.landscapeAlwaysPlay || physicallyLandscape
+                // "Open videos in landscape" (Settings › Player) starts with the
+                // landscape lock on; the lock button can still turn it off.
+                if store.settings.landscapeAlwaysPlay { isLandscapeLocked = true }
+                OrientationManager.shared.playerIsActive = isLandscapeLocked || physicallyLandscape
                 #endif
             }
             // Pause the embedded <video> element when this view leaves the hierarchy.
@@ -455,20 +457,9 @@ public struct TOSPlayerView: View {
                 dismiss()
             }
             #endif
-            // Restore saved watch position asynchronously.
-            // We seek once the player reports .playing or .paused (i.e. after onReady fires)
-            // so the IFrame API is ready to accept seekTo() calls.
-            .task {
-                let saved = await VideoStateStore.shared.state(for: video.id)?.position ?? 0
-                guard saved > 1 else { return }
-                // Poll briefly for player readiness before seeking.
-                for _ in 0..<20 {
-                    try? await Task.sleep(nanoseconds: 250_000_000)
-                    guard vm.isReady else { continue }
-                    vm.seekTo(saved)
-                    return
-                }
-            }
+            // The saved watch position is applied by the view model when it loads the
+            // embed (`start=`, see TOSPlayerViewModel.resolvedStartTime()), so it also
+            // works for videos opened by swipe, where this view is not re-created.
             // Watch for fatal IFrame errors → fall back to standard player.
             // Do NOT clear deepLinkedVideo here — RootView uses tosPlayerFallbackVideoId
             // (set by onFallback()) to switch from TOSPlayerView to PlayerView while
@@ -499,14 +490,11 @@ public struct TOSPlayerView: View {
             .onReceive(NotificationCenter.default.publisher(for: UIDevice.orientationDidChangeNotification)) { _ in
                 let orientation = UIDevice.current.orientation
                 guard orientation.isValidInterfaceOrientation else { return }
-                OrientationManager.shared.playerIsActive =
-                    isLandscapeLocked || store.settings.landscapeAlwaysPlay || orientation.isLandscape
-            }
-            .onChange(of: store.settings.landscapeAlwaysPlay) { _, alwaysLandscape in
-                OrientationManager.shared.playerIsActive = isLandscapeLocked || alwaysLandscape
+                OrientationManager.shared.playerIsActive = isLandscapeLocked || orientation.isLandscape
             }
             .onChange(of: isLandscapeLocked) { _, isLocked in
-                OrientationManager.shared.playerIsActive = isLocked || store.settings.landscapeAlwaysPlay
+                OrientationManager.shared.playerIsActive =
+                    isLocked || UIDevice.current.orientation.isLandscape
             }
             .onChange(of: scenePhase) { _, phase in
                 guard phase == .active else { return }

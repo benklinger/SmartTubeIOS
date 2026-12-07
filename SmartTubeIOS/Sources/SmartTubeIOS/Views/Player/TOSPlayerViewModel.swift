@@ -454,7 +454,8 @@ final class TOSPlayerViewModel: NSObject {
             Task { @MainActor in
                 await self.syncYouTubeCookiesIntoWKWebView()
                 tosLog.notice("[vm] cookies synced, calling loadEmbed")
-                self.loadEmbed(videoId: self.videoId, startTime: self.startTime)
+                let start = await self.resolvedStartTime()
+                self.loadEmbed(videoId: self.videoId, startTime: start)
                 tosLog.notice("[vm] loadEmbed returned")
             }
         }
@@ -694,6 +695,28 @@ final class TOSPlayerViewModel: NSObject {
             group.notify(queue: .main) { cont.resume() }
         }
         tosLog.notice("[loadEmbed] syncYouTubeCookiesIntoWKWebView: done")
+    }
+
+    /// Where the embed starts: the position this app saved last time (most precise),
+    /// else the `startTime` given at init (YouTube's own resume progress, see
+    /// `resumeTime(watchProgress:duration:)`). Passed to the embed as `start=`, so
+    /// playback begins there instead of seeking after the IFrame is ready.
+    private func resolvedStartTime() async -> Double {
+        if let saved = await VideoStateStore.shared.state(for: videoId)?.position, saved > 1 {
+            return saved
+        }
+        return startTime
+    }
+
+    /// Resume point from YouTube's own progress (the red bar under a thumbnail, also
+    /// set by other devices). Nil when the video is unwatched, nearly finished
+    /// (same 95 % cut-off as `VideoStateStore`) or its length is unknown.
+    nonisolated static func resumeTime(watchProgress: Double?, duration: TimeInterval?) -> Double? {
+        guard let watchProgress, let duration, duration > 0,
+            watchProgress > 0, watchProgress < 0.95
+        else { return nil }
+        let seconds = watchProgress * duration
+        return seconds > 5 ? seconds : nil
     }
 
     private func loadEmbed(videoId: String, startTime: Double) {

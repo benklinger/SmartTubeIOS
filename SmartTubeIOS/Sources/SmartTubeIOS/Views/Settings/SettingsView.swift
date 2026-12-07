@@ -220,6 +220,10 @@ public struct SettingsView: View {
 
             Toggle("Autoplay next video", isOn: $store.settings.autoplayEnabled)
             Toggle("Background Playback", isOn: $store.settings.backgroundPlaybackEnabled)
+            #if os(iOS)
+            Toggle("Open videos in landscape", isOn: $store.settings.landscapeAlwaysPlay)
+                .accessibilityIdentifier("settings.openInLandscapeToggle")
+            #endif
             #if !os(iOS)
             Toggle("Prefer H.264 Codec", isOn: $store.settings.preferH264)
                 .accessibilityIdentifier("settings.preferH264Toggle")
