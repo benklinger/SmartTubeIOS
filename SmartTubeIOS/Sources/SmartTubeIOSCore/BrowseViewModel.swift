@@ -464,15 +464,13 @@ public final class BrowseViewModel {
                 }
                 return
             }
-            // #150: YouTube doesn't reliably credit watches to the account for device-code
-            // sign-in, so the app keeps its own on-device history and shows it first, followed by whatever the account
-            // history returns (best-effort — signed-out/failed fetches just yield local).
-            let local = localHistory.videos
-            let remote: VideoGroup? = try? await api.fetchHistory()
+            // Fork change: show only the account history, like the YouTube app. Upstream
+            // (#150) put the on-device history first; the fork drops it from this list.
+            // The on-device store still feeds Spotlight.
+            let group = try await api.fetchHistory()
             if !Task.isCancelled {
-                let localIds = Set(local.map(\.id))
-                var group = remote ?? VideoGroup(title: "History", videos: [])
-                group.videos = local + group.videos.filter { !localIds.contains($0.id) }
+                let ids = group.videos.prefix(20).map(\.id).joined(separator: ",")
+                browseLog.notice("history (account): \(group.videos.count) videos ids=\(ids)")
                 isAuthRequired = group.videos.isEmpty
                 videoGroups = group.videos.isEmpty ? [] : [group]
             }
