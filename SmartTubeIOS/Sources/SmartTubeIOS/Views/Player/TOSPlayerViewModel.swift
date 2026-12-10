@@ -182,6 +182,8 @@ final class TOSPlayerViewModel: NSObject {
     /// the same videos don't cycle back on repeated swipes.
     var seenVideoIds: Set<String> = []
     private let startTime: Double
+    /// Fork: YouTube's own progress (0.0 – 1.0) for this video, see `ResumeProgress`.
+    private let remoteProgress: Double?
     /// #94: when true, this video plays without opening a WatchtimeTracker session —
     /// no watch-history entry, no resume-position checkpoint. Set once at init from
     /// the "Play Incognito" context-menu action; does not propagate to whatever plays
@@ -275,7 +277,7 @@ final class TOSPlayerViewModel: NSObject {
     init(
         videoId: String, title: String = "", channelId: String? = nil, channelTitle: String = "",
         thumbnailURL: URL? = nil, playlistId: String? = nil, playlistIndex: Int? = nil, startTime: Double = 0,
-        isIncognito: Bool = false, api: InnerTubeAPI
+        remoteProgress: Double? = nil, isIncognito: Bool = false, api: InnerTubeAPI
     ) {
         self.videoId = videoId
         self.videoTitle = title
@@ -285,6 +287,7 @@ final class TOSPlayerViewModel: NSObject {
         self.playlistId = playlistId
         self.playlistIndex = playlistIndex
         self.startTime = startTime
+        self.remoteProgress = remoteProgress
         self.isIncognito = isIncognito
         self.api = api
         self.tracker = WatchtimeTracker(api: api)
@@ -698,14 +701,15 @@ final class TOSPlayerViewModel: NSObject {
     }
 
     /// Where the embed starts: the position this app saved last time (most precise),
-    /// else the `startTime` given at init (YouTube's own resume progress, see
+    /// unless YouTube's progress is further along (fork), else the `startTime` given at init (YouTube's own resume progress, see
     /// `resumeTime(watchProgress:duration:)`). Passed to the embed as `start=`, so
     /// playback begins there instead of seeking after the IFrame is ready.
     private func resolvedStartTime() async -> Double {
-        if let saved = await VideoStateStore.shared.state(for: videoId)?.position, saved > 1 {
-            return saved
-        }
-        return startTime
+        // Fork: YouTube's position wins when it is further along (see ResumeProgress).
+        let saved = await VideoStateStore.shared.state(for: videoId)
+        return ResumeProgress.startPosition(
+            localPosition: saved?.position, localFraction: saved?.watchedFraction,
+            remoteFraction: remoteProgress, remoteStart: startTime)
     }
 
     /// Resume point from YouTube's own progress (the red bar under a thumbnail, also

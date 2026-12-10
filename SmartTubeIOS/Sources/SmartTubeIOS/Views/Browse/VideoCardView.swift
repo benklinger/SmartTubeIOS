@@ -61,7 +61,8 @@ public struct VideoCardView: View {
     #endif
 
     private var effectiveProgress: Double? {
-        localProgress ?? video.watchProgress
+        // Fork: the further of the app's and YouTube's progress (see ResumeProgress).
+        ResumeProgress.displayFraction(local: localProgress, remote: video.watchProgress)
     }
 
     /// #125: falls back to `video.playlistId` when the caller doesn't explicitly pass

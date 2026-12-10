@@ -189,6 +189,7 @@ public final class TOSPlayerStateStore {
             thumbnailURL: video.thumbnailURL, playlistId: video.playlistId, playlistIndex: video.playlistIndex,
             startTime: TOSPlayerViewModel.resumeTime(watchProgress: video.watchProgress, duration: video.duration)
                 ?? 0,
+            remoteProgress: video.watchProgress,
             isIncognito: incognito, api: api)
         newVM.seenVideoIds = seenVideoIds
         newVM.setNavigationContext(hasPrevious: !history.isEmpty)
